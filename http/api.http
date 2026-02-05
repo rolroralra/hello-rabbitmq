@@ -1,0 +1,579 @@
+### 환경 변수 설정
+@baseUrl = http://localhost:8080
+@contentType = application/json
+
+###############################################################################
+### 메시지 전송 API
+###############################################################################
+
+### 1. Direct Exchange - 기본 주문 생성
+POST {{baseUrl}}/api/orders/direct
+Content-Type: {{contentType}}
+
+{
+  "productName": "MacBook Pro",
+  "quantity": 1,
+  "price": 2500.00,
+  "customerEmail": "test@example.com"
+}
+
+> {%
+    client.test("Request executed successfully", function() {
+        client.assert(response.status === 200, "Response status is not 200");
+    });
+    client.test("Response contains order ID", function() {
+        client.assert(response.body.includes("order:"), "Response does not contain order ID");
+    });
+%}
+
+### 2. Direct Exchange - 여러 상품 주문
+POST {{baseUrl}}/api/orders/direct
+Content-Type: {{contentType}}
+
+{
+  "productName": "iPhone 15 Pro",
+  "quantity": 2,
+  "price": 1200.00,
+  "customerEmail": "customer@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 3. Topic Exchange - order.payment.created 라우팅 키
+POST {{baseUrl}}/api/orders/topic?routingKey=order.payment.created
+Content-Type: {{contentType}}
+
+{
+  "productName": "iPad Air",
+  "quantity": 1,
+  "price": 800.00,
+  "customerEmail": "test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response contains routing key", function() {
+        client.assert(response.body.includes("order.payment.created"), "Response does not contain routing key");
+    });
+%}
+
+### 4. Topic Exchange - order.inventory.updated 라우팅 키
+POST {{baseUrl}}/api/orders/topic?routingKey=order.inventory.updated
+Content-Type: {{contentType}}
+
+{
+  "productName": "AirPods Pro",
+  "quantity": 3,
+  "price": 250.00,
+  "customerEmail": "test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 5. Topic Exchange - order.shipping.created 라우팅 키
+POST {{baseUrl}}/api/orders/topic?routingKey=order.shipping.created
+Content-Type: {{contentType}}
+
+{
+  "productName": "Apple Watch",
+  "quantity": 1,
+  "price": 450.00,
+  "customerEmail": "test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 6. Fanout Exchange - 브로드캐스트 (모든 구독자에게 전송)
+POST {{baseUrl}}/api/orders/fanout
+Content-Type: {{contentType}}
+
+{
+  "productName": "Mac Mini",
+  "quantity": 1,
+  "price": 700.00,
+  "customerEmail": "broadcast@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response contains fanout confirmation", function() {
+        client.assert(response.body.includes("Fanout message sent"), "Response does not confirm fanout");
+    });
+%}
+
+### 7. Dead Letter Queue (DLQ) 테스트
+POST {{baseUrl}}/api/orders/dlq
+Content-Type: {{contentType}}
+
+{
+  "productName": "Test Product for DLQ",
+  "quantity": 1,
+  "price": 100.00,
+  "customerEmail": "dlq-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response contains DLQ confirmation", function() {
+        client.assert(response.body.includes("DLQ"), "Response does not mention DLQ");
+    });
+%}
+
+### 8. Priority Queue - 낮은 우선순위 (priority=1)
+POST {{baseUrl}}/api/orders/priority?priority=1
+Content-Type: {{contentType}}
+
+{
+  "productName": "Low Priority Order",
+  "quantity": 1,
+  "price": 50.00,
+  "customerEmail": "low-priority@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response contains priority info", function() {
+        client.assert(response.body.includes("priority=1"), "Response does not contain priority");
+    });
+%}
+
+### 9. Priority Queue - 중간 우선순위 (priority=5)
+POST {{baseUrl}}/api/orders/priority?priority=5
+Content-Type: {{contentType}}
+
+{
+  "productName": "Normal Priority Order",
+  "quantity": 1,
+  "price": 100.00,
+  "customerEmail": "normal-priority@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 10. Priority Queue - 높은 우선순위 (priority=10)
+POST {{baseUrl}}/api/orders/priority?priority=10
+Content-Type: {{contentType}}
+
+{
+  "productName": "High Priority Order - URGENT",
+  "quantity": 1,
+  "price": 200.00,
+  "customerEmail": "urgent@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response contains priority info", function() {
+        client.assert(response.body.includes("priority=10"), "Response does not contain priority");
+    });
+%}
+
+### 11. TTL (Time To Live) - 5초 후 만료
+POST {{baseUrl}}/api/orders/ttl?ttl=5000
+Content-Type: {{contentType}}
+
+{
+  "productName": "TTL 5sec Message",
+  "quantity": 1,
+  "price": 100.00,
+  "customerEmail": "ttl-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response contains TTL info", function() {
+        client.assert(response.body.includes("TTL=5000"), "Response does not contain TTL");
+    });
+%}
+
+### 12. TTL (Time To Live) - 10초 후 만료
+POST {{baseUrl}}/api/orders/ttl?ttl=10000
+Content-Type: {{contentType}}
+
+{
+  "productName": "TTL 10sec Message",
+  "quantity": 1,
+  "price": 150.00,
+  "customerEmail": "ttl-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 13. TTL (Time To Live) - 30초 후 만료
+POST {{baseUrl}}/api/orders/ttl?ttl=30000
+Content-Type: {{contentType}}
+
+{
+  "productName": "TTL 30sec Message",
+  "quantity": 1,
+  "price": 200.00,
+  "customerEmail": "ttl-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+###############################################################################
+### 주문 조회 API
+###############################################################################
+
+### 14. 모든 주문 조회
+GET {{baseUrl}}/api/orders
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response is array", function() {
+        client.assert(Array.isArray(response.body), "Response should be an array");
+    });
+    client.test("Content-Type is JSON", function() {
+        client.assert(response.contentType.mimeType === "application/json", "Expected JSON response");
+    });
+%}
+
+### 15. 상태별 조회 - PENDING (대기 중)
+GET {{baseUrl}}/api/orders/status/PENDING
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response is array", function() {
+        client.assert(Array.isArray(response.body), "Response should be an array");
+    });
+%}
+
+### 16. 상태별 조회 - PROCESSING (처리 중)
+GET {{baseUrl}}/api/orders/status/PROCESSING
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 17. 상태별 조회 - COMPLETED (완료)
+GET {{baseUrl}}/api/orders/status/COMPLETED
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 18. 상태별 조회 - CANCELLED (취소됨)
+GET {{baseUrl}}/api/orders/status/CANCELLED
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 19. 상태별 조회 - FAILED (실패)
+GET {{baseUrl}}/api/orders/status/FAILED
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### 20. 고객 이메일별 조회
+GET {{baseUrl}}/api/orders/customer/test@example.com
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Response is array", function() {
+        client.assert(Array.isArray(response.body), "Response should be an array");
+    });
+%}
+
+### 21. 고객 이메일별 조회 - 다른 고객
+GET {{baseUrl}}/api/orders/customer/customer@example.com
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+###############################################################################
+### 에러 케이스 테스트
+###############################################################################
+
+### 잘못된 요청 - 필수 필드 누락 (400 Bad Request 예상)
+POST {{baseUrl}}/api/orders/direct
+Content-Type: {{contentType}}
+
+{
+  "productName": "Invalid Order"
+}
+
+> {%
+    client.test("Status is 400 Bad Request or 500", function() {
+        client.assert(response.status === 400 || response.status === 500,
+            "Expected 400 or 500 for invalid request, got " + response.status);
+    });
+%}
+
+### 존재하지 않는 엔드포인트 (404 Not Found 예상)
+GET {{baseUrl}}/api/orders/nonexistent
+
+> {%
+    client.test("Status is 404 Not Found", function() {
+        client.assert(response.status === 404, "Expected 404 Not Found");
+    });
+%}
+
+### 잘못된 상태값 조회 (400 Bad Request 또는 500 예상)
+GET {{baseUrl}}/api/orders/status/INVALID_STATUS
+
+> {%
+    client.test("Status is 400 or 500", function() {
+        client.assert(response.status === 400 || response.status === 500,
+            "Expected error status for invalid enum value");
+    });
+%}
+
+###############################################################################
+### 시나리오 테스트
+###############################################################################
+
+### Scenario 1: 일반 주문 플로우 (Direct Exchange)
+# Step 1: 주문 생성
+POST {{baseUrl}}/api/orders/direct
+Content-Type: {{contentType}}
+
+{
+  "productName": "Samsung Galaxy S24",
+  "quantity": 1,
+  "price": 1100.00,
+  "customerEmail": "scenario1@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+# Step 2: 주문 확인 (위 요청 후 잠시 대기 후 실행)
+###
+GET {{baseUrl}}/api/orders/customer/scenario1@example.com
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+    client.test("Orders were created", function() {
+        client.assert(response.body.length > 0, "Expected at least one order");
+    });
+%}
+
+### Scenario 2: Topic Exchange - 다양한 이벤트 발행
+# 결제 완료 이벤트 (order.*.created 패턴에 매칭)
+POST {{baseUrl}}/api/orders/topic?routingKey=order.payment.created
+Content-Type: {{contentType}}
+
+{
+  "productName": "Topic Test Product 1",
+  "quantity": 1,
+  "price": 500.00,
+  "customerEmail": "topic-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+###
+# 재고 업데이트 이벤트 (order.# 패턴에 매칭)
+POST {{baseUrl}}/api/orders/topic?routingKey=order.inventory.updated
+Content-Type: {{contentType}}
+
+{
+  "productName": "Topic Test Product 2",
+  "quantity": 2,
+  "price": 300.00,
+  "customerEmail": "topic-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### Scenario 3: Fanout Exchange - 브로드캐스트 테스트
+# 모든 구독자에게 동시 전송
+POST {{baseUrl}}/api/orders/fanout
+Content-Type: {{contentType}}
+
+{
+  "productName": "Broadcast Product",
+  "quantity": 5,
+  "price": 150.00,
+  "customerEmail": "fanout-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### Scenario 4: Priority Queue 테스트
+# 순서대로 실행하여 우선순위 처리 확인
+# 1. 낮은 우선순위
+POST {{baseUrl}}/api/orders/priority?priority=1
+Content-Type: {{contentType}}
+
+{
+  "productName": "Low Priority Item",
+  "quantity": 1,
+  "price": 10.00,
+  "customerEmail": "priority-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+###
+# 2. 높은 우선순위 (이 메시지가 먼저 처리됨)
+POST {{baseUrl}}/api/orders/priority?priority=10
+Content-Type: {{contentType}}
+
+{
+  "productName": "High Priority Item - URGENT!",
+  "quantity": 1,
+  "price": 100.00,
+  "customerEmail": "priority-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+###
+# 3. 중간 우선순위
+POST {{baseUrl}}/api/orders/priority?priority=5
+Content-Type: {{contentType}}
+
+{
+  "productName": "Normal Priority Item",
+  "quantity": 1,
+  "price": 50.00,
+  "customerEmail": "priority-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### Scenario 5: DLQ 테스트
+# DLQ로 전송 후 RabbitMQ Management UI에서 확인
+POST {{baseUrl}}/api/orders/dlq
+Content-Type: {{contentType}}
+
+{
+  "productName": "DLQ Test Product",
+  "quantity": 1,
+  "price": 99.99,
+  "customerEmail": "dlq-scenario@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+# 참고: 이 메시지는 Consumer가 처리하지 않으면 10초 후 DLQ로 이동됩니다.
+# RabbitMQ Management UI (http://localhost:15672)에서 확인 가능합니다.
+
+###############################################################################
+### 대량 테스트용
+###############################################################################
+
+### Bulk Test: Direct Exchange 10개 주문 생성
+# 아래 요청을 여러 번 실행하여 대량 메시지 테스트
+POST {{baseUrl}}/api/orders/direct
+Content-Type: {{contentType}}
+
+{
+  "productName": "Bulk Test Product",
+  "quantity": 1,
+  "price": 25.00,
+  "customerEmail": "bulk-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
+
+### Bulk Test: Topic Exchange 다양한 라우팅 키
+POST {{baseUrl}}/api/orders/topic?routingKey=order.payment.created
+Content-Type: {{contentType}}
+
+{
+  "productName": "Bulk Topic Product",
+  "quantity": 1,
+  "price": 30.00,
+  "customerEmail": "bulk-topic-test@example.com"
+}
+
+> {%
+    client.test("Status is 200 OK", function() {
+        client.assert(response.status === 200, "Expected 200 OK");
+    });
+%}
