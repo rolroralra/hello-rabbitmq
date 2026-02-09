@@ -44,6 +44,7 @@ Exchange가 메시지를 어떤 Queue로 보낼지 결정하는 데 사용하는
 
 ## 메시지 흐름
 
+### 기본 흐름
 ```
 Producer → Exchange → Binding → Queue → Consumer
 ```
@@ -51,6 +52,105 @@ Producer → Exchange → Binding → Queue → Consumer
 1. **Producer**가 메시지를 **Exchange**에 전송
 2. **Exchange**가 **Routing Key**와 **Binding** 규칙에 따라 **Queue**로 라우팅
 3. **Consumer**가 **Queue**에서 메시지를 가져와 처리
+
+### 상세 아키텍처
+
+![RabbitMQ 메시지 흐름](https://www.cloudamqp.com/img/blog/exchanges-topic-fanout-direct.png)
+
+
+```mermaid
+graph LR
+    subgraph "Application Layer"
+        P1[Producer 1]
+        P2[Producer 2]
+        C1[Consumer 1]
+        C2[Consumer 2]
+    end
+
+    subgraph "RabbitMQ Broker"
+        subgraph "Exchange Types"
+            EX[Exchange]
+        end
+
+        subgraph "Bindings"
+            B1[Binding 1<br/>routing.key.1]
+            B2[Binding 2<br/>routing.key.2]
+            B3[Binding 3<br/>routing.key.*]
+        end
+
+        subgraph "Queues"
+            Q1[Queue 1]
+            Q2[Queue 2]
+            Q3[Queue 3]
+        end
+    end
+
+    P1 -->|메시지 + Routing Key| EX
+    P2 -->|메시지 + Routing Key| EX
+
+    EX -->|라우팅 규칙| B1
+    EX -->|라우팅 규칙| B2
+    EX -->|라우팅 규칙| B3
+
+    B1 --> Q1
+    B2 --> Q2
+    B3 --> Q3
+
+    Q1 -->|메시지 수신| C1
+    Q2 -->|메시지 수신| C2
+    Q3 -->|메시지 수신| C2
+
+    style EX fill:#ff9999
+    style Q1 fill:#99ccff
+    style Q2 fill:#99ccff
+    style Q3 fill:#99ccff
+    style P1 fill:#99ff99
+    style P2 fill:#99ff99
+    style C1 fill:#ffcc99
+    style C2 fill:#ffcc99
+```
+
+### Exchange 타입별 메시지 라우팅
+
+```mermaid
+graph TD
+   subgraph "3. Fanout Exchange"
+      P2[Producer]
+      FE[Fanout Exchange]
+      Q3[Queue 1]
+      Q4[Queue 2]
+      Q5[Queue 3]
+      P2 -->|무시| FE
+      FE -->|모든 큐로 복사| Q3
+      FE -->|모든 큐로 복사| Q4
+      FE -->|모든 큐로 복사| Q5
+   end
+    
+    subgraph "2. Topic Exchange"
+        P3[Producer]
+        TE[Topic Exchange]
+        Q6[Queue: log.error]
+        Q7[Queue: log.*]
+        P3 -->|log . error| TE
+        TE -->|패턴 매칭| Q6
+        TE -->|패턴 매칭| Q7
+    end
+
+    subgraph "1. Direct Exchange"
+        P1[Producer]
+        DE[Direct Exchange]
+        Q1[Queue: orders]
+        Q2[Queue: payments]
+        P1 -->|routing key: order| DE
+        DE -->|exact match| Q1
+        P1 -->|routing key: payment| DE
+        DE -->|exact match| Q2
+    end
+
+    style DE fill: #ff9999
+    style FE fill: #ff9999
+    style TE fill: #ff9999
+```
 
 ## RabbitMQ vs 다른 메시지 브로커
 

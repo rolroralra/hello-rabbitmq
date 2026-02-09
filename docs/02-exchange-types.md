@@ -2,16 +2,30 @@
 
 RabbitMQ에서 Exchange는 메시지를 적절한 Queue로 라우팅하는 역할을 합니다. Exchange 타입에 따라 라우팅 방식이 달라집니다.
 
+![RabbitMQ 메시지 흐름](https://www.cloudamqp.com/img/blog/exchanges-topic-fanout-direct.png)
+
+
 ## 1. Direct Exchange
 
 ### 개념
 Routing Key가 **정확히 일치**하는 Queue로만 메시지를 전달합니다.
 
 ### 동작 방식
-```
-Producer → Exchange (routing_key: "order.create")
-                ↓
-         Queue (binding: "order.create")
+
+```mermaid
+graph TD
+    subgraph "Direct Exchange"
+        P1[Producer]
+        DE[Direct Exchange]
+        Q1[Queue: orders]
+        Q2[Queue: payments]
+        P1 -->|routing key: order| DE
+        DE -->|exact match| Q1
+        P1 -->|routing key: payment| DE
+        DE -->|exact match| Q2
+    end
+
+    style DE fill: #ff9999
 ```
 
 ### 사용 사례
@@ -43,6 +57,21 @@ Routing Key **패턴 매칭**을 통해 여러 Queue로 메시지를 전달합�
 - `#` : 0개 이상의 단어와 매칭
 
 ### 동작 방식
+```mermaid
+graph TD
+    subgraph "Topic Exchange"
+        P3[Producer]
+        TE[Topic Exchange]
+        Q6[Queue: log.error]
+        Q7[Queue: log.*]
+        P3 -->|log . error| TE
+        TE -->|패턴 매칭| Q6
+        TE -->|패턴 매칭| Q7
+    end
+
+    style TE fill: #ff9999
+```
+
 ```
 Producer → Exchange (routing_key: "order.payment.created")
                 ↓
@@ -81,6 +110,24 @@ rabbitTemplate.convertAndSend("topic.exchange", "order.payment.created", message
 연결된 **모든 Queue**에 메시지를 브로드캐스트합니다. Routing Key를 무시합니다.
 
 ### 동작 방식
+
+```mermaid
+graph TD
+   subgraph "Fanout Exchange"
+      P2[Producer]
+      FE[Fanout Exchange]
+      Q3[Queue 1]
+      Q4[Queue 2]
+      Q5[Queue 3]
+      P2 -->|무시| FE
+      FE -->|모든 큐로 복사| Q3
+      FE -->|모든 큐로 복사| Q4
+      FE -->|모든 큐로 복사| Q5
+   end
+
+    style FE fill: #ff9999
+```
+
 ```
 Producer → Exchange
                 ↓
